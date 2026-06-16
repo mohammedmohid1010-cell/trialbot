@@ -1,0 +1,37 @@
+rules_version = '2';
+
+// TechStop Storage rules — for payment receipts.
+// Paste into Firebase Console → Storage → Rules (and Publish).
+// The admin email list MUST match firestore.rules / NEXT_PUBLIC_ADMIN_EMAILS.
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.email in [
+        'mohammedmohid1010@gmail.com'
+        // , 'second-admin@gmail.com'
+      ];
+    }
+
+    // receipts/{uid}/{file}
+    match /receipts/{uid}/{file} {
+      // Owner or admin can read.
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+
+      // Owner can upload their own receipts: images or PDF, max 5 MB.
+      allow write: if isSignedIn()
+        && request.auth.uid == uid
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*|application/pdf');
+    }
+
+    // Everything else denied.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
